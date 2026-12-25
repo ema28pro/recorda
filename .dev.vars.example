@@ -1,0 +1,3 @@
+APP_PASSWORD=cambia-esto-ya
+API_KEY=cambia-esto-por-una-clave-larga
+SESSION_SECRET=otra-clave-larga-distinta

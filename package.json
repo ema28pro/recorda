@@ -1,0 +1,19 @@
+{
+  "name": "recordatorios",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --test",
+    "db:create": "wrangler d1 create recordatorios --update-config",
+    "db:migrate:local": "wrangler d1 migrations apply recordatorios --local",
+    "db:migrate": "wrangler d1 migrations apply recordatorios --remote",
+    "secret:password": "wrangler secret put APP_PASSWORD",
+    "secret:api": "wrangler secret put API_KEY",
+    "secret:session": "wrangler secret put SESSION_SECRET"
+  },
+  "devDependencies": {
+    "wrangler": "^4.54.0"
+  }
+}

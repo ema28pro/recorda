@@ -1,0 +1,21 @@
+name = "recordatorios"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/mcp", "/mcp/*"]
+
+[observability]
+enabled = true
+
+[vars]
+APP_TIMEZONE = "America/Mexico_City"
+
+# Sustituye database_id al crear la base: npm run db:create
+[[d1_databases]]
+binding = "DB"
+database_name = "recordatorios"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
