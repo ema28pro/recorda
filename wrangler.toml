@@ -1,11 +1,19 @@
 name = "recorda"
 main = "src/index.js"
 compatibility_date = "2026-12-24"
+# Conserva las variables que se configuren en el dashboard
+keep_vars = true
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/mcp", "/mcp/*"]
+
+[vars]
+APP_TIMEZONE = "America/Bogota"
+
+[observability]
+enabled = true
 
 [[d1_databases]]
 binding = "DB"

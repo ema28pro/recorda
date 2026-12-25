@@ -52,7 +52,7 @@ Despu√©s del deploy, abre la URL que te da Wrangler. La primera vez inicia sesi√
    - "Marca como hecho el recordatorio de la compra"
    - "Dame un resumen de hoy"
 
-El MCP expone herramientas `create_reminder`, `list_reminders`, `mark_done`, `brief_today`.
+El MCP expone herramientas `create_reminder`, `list_reminders`, `create_task`, `list_tasks`, `mark_done`, `brief_today`.
 
 ## Estructura
 

@@ -49,6 +49,8 @@
               class="tab-button px-6 py-2 rounded-3xl text-sm font-medium transition-all">Tareas</button>
     </div>
 
+    <p id="status" role="status" class="hidden mb-6 rounded-2xl border border-red-400/40 bg-red-400/10 text-red-300 px-5 py-3 text-sm"></p>
+
     <div id="view-today" class="tab-view">
       <div id="today-content" class="space-y-8"></div>
     </div>
@@ -66,6 +68,19 @@
     </div>
   </div>
 
+  <dialog id="login-dialog" aria-labelledby="login-title" class="backdrop:bg-zinc-950 p-0 rounded-3xl shadow-2xl max-w-sm w-full bg-zinc-900 text-white border border-zinc-700">
+    <form id="login-form" class="p-8 space-y-5">
+      <h1 id="login-title" class="text-2xl font-semibold title-font">Entrar</h1>
+      <div>
+        <label for="password" class="block text-sm text-zinc-400 mb-1.5">Contraseña</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus
+               class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-yellow-400">
+      </div>
+      <p id="login-error" role="alert" class="text-sm text-red-300"></p>
+      <button type="submit" class="w-full py-4 bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-semibold rounded-3xl transition-colors">Entrar</button>
+    </form>
+  </dialog>
+
   <!-- New Reminder Dialog -->
   <dialog id="new-dialog" class="backdrop:bg-black/70 p-0 rounded-3xl shadow-2xl max-w-lg w-full bg-zinc-900 text-white border border-zinc-700">
     <div class="p-8">
@@ -73,7 +88,7 @@
       
       <div class="space-y-6">
         <div>
-          <label class="block text-sm text-zinc-400 mb-1.5">Título</label>
+          <label for="title" class="block text-sm text-zinc-400 mb-1.5">Título</label>
           <input id="title" type="text" 
                  class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 text-lg focus:outline-none focus:border-yellow-400 transition-colors"
                  placeholder="Reunión con el equipo">
@@ -91,24 +106,24 @@
         <div id="datetime-fields">
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm text-zinc-400 mb-1.5">Fecha</label>
+              <label for="date" class="block text-sm text-zinc-400 mb-1.5">Fecha</label>
               <input id="date" type="date" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4">
             </div>
-            <div>
-              <label class="block text-sm text-zinc-400 mb-1.5">Hora</label>
+            <div id="time-field">
+              <label for="time" class="block text-sm text-zinc-400 mb-1.5">Hora</label>
               <input id="time" type="time" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4">
             </div>
           </div>
         </div>
 
         <div id="week-fields" class="hidden">
-          <label class="block text-sm text-zinc-400 mb-1.5">Semana (AAAA-Wss)</label>
+          <label for="week-input" class="block text-sm text-zinc-400 mb-1.5">Semana (AAAA-Wss)</label>
           <input id="week-input" type="text" placeholder="2026-W52" 
                  class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 font-mono">
         </div>
 
         <div>
-          <label class="block text-sm text-zinc-400 mb-1.5">Notas (opcional)</label>
+          <label for="notes" class="block text-sm text-zinc-400 mb-1.5">Notas (opcional)</label>
           <textarea id="notes" rows="3"
                     class="w-full bg-zinc-800 border border-zinc-700 rounded-3xl px-5 py-4 resize-y focus:outline-none focus:border-yellow-400"></textarea>
         </div>
@@ -123,267 +138,6 @@
     </div>
   </dialog>
 
-  <script>
-    let currentTab = 0;
-    let currentKind = 0; // 0=datetime, 1=date, 2=week
-    let reminders = [];
-    let tasks = [];
-    let tz = "America/Mexico_City";
-
-    const tabs = document.querySelectorAll('.tab-button');
-    const views = document.querySelectorAll('.tab-view');
-
-    function switchTab(n) {
-      currentTab = n;
-      tabs.forEach((t, i) => t.classList.toggle('active', i === n));
-      views.forEach((v, i) => v.classList.toggle('hidden', i !== n));
-      refresh();
-    }
-
-    function setKind(n) {
-      currentKind = n;
-      document.querySelectorAll('.kind-btn').forEach((b, i) => {
-        if (i === n) {
-          b.classList.add('active', 'border-yellow-400', 'bg-yellow-400/10', 'text-yellow-400');
-        } else {
-          b.classList.remove('active', 'border-yellow-400', 'bg-yellow-400/10', 'text-yellow-400');
-        }
-      });
-
-      document.getElementById('datetime-fields').classList.toggle('hidden', n !== 0);
-      document.getElementById('week-fields').classList.toggle('hidden', n !== 2);
-    }
-
-    async function api(path, options = {}) {
-      const res = await fetch(`/api${path}`, {
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        ...options,
-        body: options.body ? JSON.stringify(options.body) : undefined
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Error del servidor');
-      }
-      return res.json();
-    }
-
-    async function loadData() {
-      try {
-        const [data, taskData] = await Promise.all([
-          api('/reminders?scope=all'),
-          api('/tasks')
-        ]);
-        reminders = data.reminders || [];
-        tasks = taskData.tasks || [];
-        tz = data.tz || tz;
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    function renderToday() {
-      const todayDiv = document.getElementById('today-content');
-      const todayReminders = reminders.filter(r => !r.done && (r.kind === 'datetime' || r.kind === 'date'));
-      
-      let html = `<div class="text-2xl font-semibold mb-6 title-font">Hoy</div>`;
-
-      if (todayReminders.length === 0 && tasks.filter(t => !t.done).length === 0) {
-        html += `<div class="bg-zinc-900 border border-dashed border-zinc-700 rounded-3xl p-12 text-center">
-          <p class="text-zinc-400">Nada pendiente para hoy. ¡Bien hecho!</p>
-        </div>`;
-      } else {
-        if (todayReminders.length) {
-          html += `<div class="space-y-3">`;
-          todayReminders.forEach(r => {
-            html += createReminderCard(r);
-          });
-          html += `</div>`;
-        }
-        const openTasks = tasks.filter(t => !t.done);
-        if (openTasks.length) {
-          html += `<div class="mt-12">
-            <div class="uppercase text-xs tracking-widest text-zinc-500 mb-4">Tareas generales</div>
-            <div class="space-y-2">`;
-          openTasks.forEach(t => {
-            html += createTaskCard(t);
-          });
-          html += `</div></div>`;
-        }
-      }
-      todayDiv.innerHTML = html;
-    }
-
-    function createReminderCard(r) {
-      let time = '';
-      if (r.startsAt) time = new Date(r.startsAt).toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'});
-      else if (r.onDate) time = 'todo el día';
-      else if (r.weekYear) time = `Semana ${r.weekNumber}`;
-
-      return `
-        <div onclick="editReminder('${r.id}')" class="reminder-card bg-zinc-900 border border-zinc-800 hover:border-yellow-400/30 p-6 rounded-3xl flex gap-4 cursor-pointer group">
-          <div class="flex-1">
-            <div class="font-medium text-lg">${r.title}</div>
-            ${r.notes ? `<div class="text-zinc-400 text-sm mt-1 line-clamp-2">${r.notes}</div>` : ''}
-            <div class="text-xs text-yellow-400/70 mt-3 flex items-center gap-2">
-              <i class="fa-solid fa-clock"></i>
-              <span>${time}</span>
-            </div>
-          </div>
-          <div onclick="event.stopImmediatePropagation(); toggleDone('${r.id}', false); return false" 
-               class="w-8 h-8 rounded-2xl border-2 border-zinc-600 group-hover:border-yellow-400 flex items-center justify-center text-2xl transition-all ${r.done ? 'bg-emerald-400 border-emerald-400 text-white' : ''}">
-            ${r.done ? '✓' : ''}
-          </div>
-        </div>`;
-    }
-
-    function createTaskCard(t) {
-      return `
-        <div onclick="editTask('${t.id}')" class="reminder-card bg-zinc-900 border border-zinc-800 hover:border-yellow-400/30 p-5 rounded-3xl flex gap-4 cursor-pointer">
-          <div onclick="event.stopImmediatePropagation(); toggleDone('${t.id}', true); return false" 
-               class="w-6 h-6 mt-0.5 rounded-xl border-2 border-zinc-600 flex items-center justify-center text-xl transition-all ${t.done ? 'bg-emerald-400 border-emerald-400 text-white' : ''}">
-            ${t.done ? '✓' : ''}
-          </div>
-          <div class="flex-1">
-            <div class="font-medium">${t.title}</div>
-            ${t.notes ? `<div class="text-xs text-zinc-500 mt-1">${t.notes}</div>` : ''}
-          </div>
-        </div>`;
-    }
-
-    async function refresh() {
-      await loadData();
-      if (currentTab === 0) renderToday();
-      else if (currentTab === 1) renderWeek();
-      else if (currentTab === 2) renderUpcoming();
-      else if (currentTab === 3) renderTasks();
-    }
-
-    function renderWeek() { /* similar logic */ document.getElementById('week-content').innerHTML = '<div class="p-8 text-center text-zinc-400">Vista de semana en desarrollo</div>'; }
-    function renderUpcoming() { document.getElementById('upcoming-content').innerHTML = '<div class="p-8 text-center text-zinc-400">Próximos recordatorios aparecerán aquí</div>'; }
-    function renderTasks() {
-      const container = document.getElementById('tasks-content');
-      let html = `<div class="flex justify-between items-center mb-6"><div class="text-2xl font-semibold title-font">Tareas generales</div><button onclick="addTask()" class="text-yellow-400 hover:text-yellow-300"><i class="fa-solid fa-plus"></i></button></div>`;
-      const open = tasks.filter(t => !t.done);
-      if (open.length === 0) {
-        html += `<div class="bg-zinc-900 rounded-3xl p-12 text-center text-zinc-400">No hay tareas pendientes.</div>`;
-      } else {
-        html += `<div class="space-y-3">`;
-        open.forEach(t => html += createTaskCard(t));
-        html += `</div>`;
-      }
-      container.innerHTML = html;
-    }
-
-    function addNew() {
-      document.getElementById('new-dialog').showModal();
-      document.getElementById('title').focus();
-      setKind(0);
-      document.getElementById('title').value = '';
-      document.getElementById('notes').value = '';
-      document.getElementById('date').value = new Date().toISOString().slice(0,10);
-      document.getElementById('time').value = '09:00';
-      document.getElementById('week-input').value = '';
-    }
-
-    function closeDialog() {
-      document.getElementById('new-dialog').close();
-    }
-
-    async function saveReminder() {
-      const title = document.getElementById('title').value.trim();
-      if (!title) return alert("El título es obligatorio");
-
-      const payload = {
-        title,
-        notes: document.getElementById('notes').value.trim(),
-        kind: ['datetime','date','week'][currentKind],
-        done: false
-      };
-
-      if (currentKind === 0) {
-        payload.date = document.getElementById('date').value;
-        payload.time = document.getElementById('time').value;
-      } else if (currentKind === 2) {
-        payload.week = document.getElementById('week-input').value;
-      }
-
-      try {
-        await api('/reminders', { method: 'POST', body: payload });
-        closeDialog();
-        refresh();
-      } catch (e) {
-        alert(e.message);
-      }
-    }
-
-    async function toggleDone(id, isTask) {
-      try {
-        if (isTask) {
-          await api(`/tasks/${id}`, { method: 'PATCH', body: { done: true } });
-        } else {
-          await api(`/reminders/${id}`, { method: 'PATCH', body: { done: true } });
-        }
-        refresh();
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function editReminder(id) {
-      // Simple implementation - could be expanded
-      if (confirm("¿Marcar como hecho?")) {
-        await api(`/reminders/${id}`, { method: 'PATCH', body: { done: true } });
-        refresh();
-      }
-    }
-
-    async function editTask(id) {
-      if (confirm("¿Marcar tarea como hecha?")) {
-        await api(`/tasks/${id}`, { method: 'PATCH', body: { done: true } });
-        refresh();
-      }
-    }
-
-    function addTask() {
-      const title = prompt("Nueva tarea:");
-      if (!title) return;
-      api('/tasks', { method: 'POST', body: { title, notes: '' } }).then(() => refresh());
-    }
-
-    async function logout() {
-      document.cookie = "session=; Max-Age=0; path=/";
-      window.location.reload();
-    }
-
-    // Initialize Tailwind
-    function initTailwind() {
-      tailwind.config = {
-        content: [],
-        theme: {
-          extend: {
-            colors: {
-              accent: 'rgb(234 179 8)'
-            }
-          }
-        }
-      }
-    }
-
-    window.onload = async () => {
-      initTailwind();
-      tabs[0].classList.add('bg-zinc-800', 'text-white');
-      await refresh();
-      setInterval(refresh, 30000); // auto refresh every 30s
-    };
-
-    // Keyboard support
-    document.addEventListener('keydown', e => {
-      if (e.key === '/' && document.getElementById('new-dialog').open === false) {
-        e.preventDefault();
-        addNew();
-      }
-    });
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>
