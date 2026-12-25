@@ -3,6 +3,7 @@ let currentTab = 0;
 let currentKind = 0; // 0=datetime, 1=date, 2=week
 let reminders = [];
 let tasks = [];
+let signedIn = false;
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,13 @@ async function api(path, options = {}) {
   return data;
 }
 
+function setSignedIn(value) {
+  signedIn = value;
+  document.querySelectorAll('.signed-in').forEach((el) => el.classList.toggle('hidden', !value));
+}
+
 function showLogin() {
+  setSignedIn(false);
   if (!$('login-dialog').open) $('login-dialog').showModal();
 }
 
@@ -180,6 +187,7 @@ async function refresh() {
     reminders = data.reminders;
     tasks = taskData.tasks;
     showStatus('');
+    setSignedIn(true);
     render();
   } catch (e) {
     if (e.status !== 401) showStatus(e.message);
@@ -242,7 +250,7 @@ window.addEventListener('load', async () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === '/' && D && !document.querySelector('dialog[open]')) {
+  if (e.key === '/' && signedIn && !document.querySelector('dialog[open]')) {
     e.preventDefault();
     addNew();
   }

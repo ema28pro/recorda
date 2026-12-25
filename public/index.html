@@ -24,7 +24,7 @@
         <div class="w-9 h-9 bg-yellow-400 rounded-2xl flex items-center justify-center text-zinc-950 text-2xl font-bold title-font">R</div>
         <h1 class="text-4xl font-semibold tracking-tighter title-font text-white">Recordatorios</h1>
       </div>
-      <div class="flex items-center gap-4">
+      <div class="signed-in hidden flex items-center gap-4">
         <button onclick="addNew()" 
                 class="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-300 transition-colors text-zinc-950 px-5 py-2.5 rounded-2xl font-medium text-sm">
           <i class="fa-solid fa-plus"></i>
@@ -38,7 +38,7 @@
       </div>
     </header>
 
-    <div class="flex gap-2 mb-8 border-b border-zinc-800 pb-1">
+    <div class="signed-in hidden flex gap-2 mb-8 border-b border-zinc-800 pb-1">
       <button onclick="switchTab(0)" id="tab-0"
               class="tab-button px-6 py-2 rounded-3xl text-sm font-medium transition-all active">Hoy</button>
       <button onclick="switchTab(1)" id="tab-1"
