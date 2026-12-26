@@ -51,7 +51,7 @@ async function assertRoom(db, table) {
 }
 
 export async function listReminders(db) {
-  const { results } = await db.prepare("SELECT * FROM reminders ORDER BY created_at DESC LIMIT 1000").all();
+  const { results } = await db.prepare(`SELECT * FROM reminders ORDER BY created_at DESC LIMIT ${LIMIT}`).all();
   return results.map(mapReminder);
 }
 

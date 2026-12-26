@@ -59,7 +59,7 @@ const TOOLS = [
   },
   {
     name: "brief_today",
-    description: "Fecha de hoy y resumen de lo pendiente.",
+    description: "Fecha de hoy y resumen de lo pendiente, incluidos los recordatorios atrasados.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true },
   },

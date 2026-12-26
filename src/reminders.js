@@ -171,10 +171,17 @@ export function briefText({ reminders, tasks, tz, now = new Date() }) {
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const allday = pending.filter((row) => row.kind === "date" && row.onDate === today);
   const weekOnly = pending.filter((row) => row.kind === "week" && row.weekYear === week.year && row.weekNumber === week.week);
+  const overdue = pending.filter((row) => {
+    if (row.kind === "week") return row.weekYear * 100 + row.weekNumber < week.year * 100 + week.week;
+    return (row.kind === "date" ? row.onDate : civilOfInstant(row.startsAt, tz)) < today;
+  });
   const openTasks = tasks.filter((task) => !task.done);
   const block = (items, render) => (items.length ? items.map(render).join("\n") : "- Nada");
   return [
     cap(formatCivil(today, { weekday: true })),
+    "",
+    "Atrasados",
+    block(overdue, (row) => `- ${describeReminder(row, tz)}`),
     "",
     "Con hora",
     block(timed, (row) => `- ${timeOfInstant(row.startsAt, tz)} ${row.title}`),

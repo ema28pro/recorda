@@ -173,11 +173,15 @@ function render() {
     $('upcoming-content').innerHTML = page('Próximos',
       section('Pendientes', pending.filter((r) => (r.kind === 'week' ? D.isoWeekStart(r.weekYear, r.weekNumber) >= start : dayOf(r) >= today))),
       'No hay próximos recordatorios.');
-  } else {
+  } else if (currentTab === 3) {
     $('tasks-content').innerHTML = page('Tareas generales',
       section('Pendientes', openTasks, true) + section('Hechas', tasks.filter((t) => t.done), true),
       'No hay tareas.',
       '<button type="button" onclick="addTask()" aria-label="Nueva tarea" class="text-yellow-400 hover:text-yellow-300 p-2"><i class="fa-solid fa-plus"></i></button>');
+  } else {
+    $('history-content').innerHTML = page('Historial',
+      section('Recordatorios hechos', all.filter((r) => r.done).reverse()),
+      'Todavía no hay recordatorios hechos.');
   }
 }
 
