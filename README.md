@@ -1,74 +1,98 @@
-# Recordatorios
+# Recorda
 
-Una aplicación simple y bonita de recordatorios y tareas, diseñada para ser usada tanto desde el navegador como a través de **Grok Bot** vía MCP.
+Recordatorios y tareas en una página propia, con un servidor MCP para que **Grok Bot** pueda leerlos y crearlos. Funciona en el plan gratuito de **Cloudflare Workers + D1**.
 
-Está desplegada completamente gratis en **Cloudflare Workers + D1** (persistencia real, no se borra).
+## Qué hace
 
-## Características
+- Recordatorios con día y hora, solo para un día, o para una semana sin día fijo.
+- Lista de tareas generales, independiente del calendario.
+- Pestañas: Hoy (con los atrasados), Esta semana, Próximos, Tareas e Historial.
+- Exportación de todo a CSV, desde **Historial → Exportar todo**.
+- Nada se borra solo: los recordatorios hechos quedan en Historial. El tope es de 2.000 recordatorios y 2.000 tareas.
 
-- Recordatorios con hora exacta (`datetime`)
-- Recordatorios solo para un día (`date`)
-- Recordatorios para una semana entera sin día específico (`week`)
-- Lista de tareas generales independientes del calendario (chuleables)
-- Resumen diario legible
-- Grok Bot puede crear recordatorios, marcar como hechos, listar y pedir resúmenes a través del endpoint MCP
-- Interfaz moderna, oscura y accesible
-- Sin base de datos que caduque (D1 es persistente)
+La app no envía notificaciones.
 
-## Instalación y despliegue
+## Desplegar desde GitHub
 
-```bash
-# 1. Instalar dependencias
-npm install
+1. **Base de datos.** En Cloudflare, crea una base D1 llamada `recorda` y copia su ID en `database_id`, dentro de `wrangler.toml`.
+2. **Tablas.** En D1 → `recorda` → Console, ejecuta el contenido de `migrations/0001_init.sql`. Solo hace falta una vez.
+3. **Worker.** En Workers & Pages, conecta el repositorio. Deja vacío el build command y usa `npx wrangler deploy` como deploy command.
+4. **Secrets.** En el Worker → Settings → **Runtime variables and secrets**, crea estos tres con tipo **Secret** y pulsa Deploy:
 
-# 2. Crear la base de datos D1 (actualiza automáticamente wrangler.toml)
-npm run db:create
+| Nombre | Para qué sirve | Mínimo |
+|---|---|---|
+| `APP_PASSWORD` | Contraseña para entrar en la página | 8 caracteres |
+| `API_KEY` | Clave que usa Grok Bot | 16 caracteres, sin espacios |
+| `SESSION_SECRET` | Firma las sesiones; texto al azar | 16 caracteres |
 
-# 3. Aplicar la migración
-npm run db:migrate
+> No los pongas en la sección **Builds**: esas variables solo existen durante la construcción y la app no las ve.
 
-# 4. Configurar secretos (elige contraseñas fuertes y largas)
-npm run secret:password     # Contraseña para login manual
-npm run secret:api          # API key que usará Grok Bot (Bearer)
-npm run secret:session      # Secreto para firmar cookies de sesión
+Cada push a `main` vuelve a desplegar. Los secrets se conservan.
 
-# 5. Desplegar
-npm run deploy
+La zona horaria que usa Grok Bot se cambia en `APP_TIMEZONE`, dentro de `wrangler.toml`. La página usa la del navegador.
+
+## Conectar Grok Bot
+
+En la app de escritorio: **Connect apps → Add a custom connector**.
+
+| Campo | Valor |
+|---|---|
+| Tipo | HTTP |
+| URL | `https://TU-WORKER.TU-SUBDOMINIO.workers.dev/mcp` |
+| Header, nombre | `Authorization` |
+| Header, valor | `Bearer TU_API_KEY` |
+| OAuth client ID y secret | Vacíos |
+
+> **La palabra `Bearer` es obligatoria.** El valor del header es `Bearer`, un espacio y la clave, sin comillas. Sin ella el servidor responde 401.
+>
+> En Cloudflare es al revés: `API_KEY` lleva solo la clave, **sin** `Bearer`.
+
+Ejemplos de lo que puedes pedirle:
+
+- "¿Qué tengo para hoy?"
+- "Recuérdame mañana a las 10 llamar al dentista"
+- "Agrega a mis tareas comprar café"
+
+Herramientas: `list_reminders`, `create_reminder`, `list_tasks`, `create_task`, `mark_done` y `brief_today`. Grok Bot no puede editar ni borrar con ellas.
+
+La `API_KEY` también da acceso completo a la API de la página, incluido borrar. No la compartas ni la subas al repositorio.
+
+### Si no conecta
+
+| Respuesta | Causa probable |
+|---|---|
+| 401 | Falta `Bearer`, o la clave no coincide con la de Cloudflare |
+| 503 | Falta un secret, es demasiado corto o no se publicó |
+| 405 | Normal al abrir `/mcp` con la clave pero sin POST |
+| Error interno | Faltan las tablas (paso 2) |
+
+El 404 al buscar OAuth es normal: Recorda no lo usa.
+
+Para probar la clave en PowerShell:
+
+```powershell
+Invoke-RestMethod "https://TU-WORKER.TU-SUBDOMINIO.workers.dev/api/me" -Headers @{ Authorization = "Bearer TU_API_KEY" }
 ```
 
-Después del deploy, abre la URL que te da Wrangler. La primera vez inicia sesión con la contraseña que configuraste.
+## Probar en local
 
-## Cómo conectar Grok Bot
+Copia `.dev.vars.example` como `.dev.vars` y ejecuta:
 
-1. Ve a Grok Bot (desktop o móvil)
-2. Pídele que conecte un MCP:
-   ```
-   Conecta un MCP en https://TU-WORKER.TU-SUBDOMINIO.workers.dev/mcp
-   Usa autenticación Bearer con la API key que configuraste.
-   ```
-3. Una vez conectado, puedes decirle cosas como:
-   - "Crea un recordatorio para mañana a las 10:00 de Reunión con marketing"
-   - "Lista mis recordatorios de hoy"
-   - "Marca como hecho el recordatorio de la compra"
-   - "Dame un resumen de hoy"
+```bash
+npm install
+npm run db:migrate:local
+npm run dev
+```
 
-El MCP expone herramientas `create_reminder`, `list_reminders`, `create_task`, `list_tasks`, `mark_done`, `brief_today`.
+Abre `http://localhost:8787` y entra con la `APP_PASSWORD` de `.dev.vars`. Los datos locales no se mezclan con los de producción.
 
 ## Estructura
 
-- `public/index.html` — Frontend completo (Tailwind + vanilla JS)
-- `src/index.js` — Worker principal (API + MCP + sirve assets)
-- `src/store.js` — CRUD de recordatorios y tareas
-- `src/reminders.js` — Lógica de fechas y normalización (usa solo strings civil)
-- `migrations/0001_init.sql` — Esquema de D1
-
-## Notas importantes
-
-- Los datos viven en D1 (SQLite distribuido de Cloudflare). No se pierden.
-- El frontend es una SPA servida desde el mismo Worker.
-- La autenticación es simple (contraseña + cookie firmada). Para uso personal es suficiente.
-- Grok Bot se autentica con la API key vía Bearer token.
-
-¿Quieres que añada notificaciones push, repetición de recordatorios, categorías o exportar a iCal? Dime y lo ampliamos.
-
-¡Disfruta tu nuevo sistema de recordatorios!
+- `public/index.html`, `public/app.js`: la página
+- `public/dates.js`: cálculos de fechas, compartidos con el servidor
+- `src/index.js`: rutas de la API
+- `src/mcp.js`: servidor MCP para Grok Bot
+- `src/auth.js`: contraseña, sesiones y API key
+- `src/store.js`: lectura y escritura en D1
+- `src/reminders.js`: validación, filtros y resumen
+- `migrations/`: esquema de la base de datos
