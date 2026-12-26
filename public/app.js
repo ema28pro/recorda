@@ -181,7 +181,8 @@ function render() {
   } else {
     $('history-content').innerHTML = page('Historial',
       section('Recordatorios hechos', all.filter((r) => r.done).reverse()),
-      'Todavía no hay recordatorios hechos.');
+      'Todavía no hay recordatorios hechos.',
+      '<button type="button" onclick="exportCsv()" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium p-2"><i class="fa-solid fa-download"></i> Exportar todo</button>');
   }
 }
 
@@ -204,6 +205,40 @@ function toggleDone(base, id, done) {
 
 function removeItem(base, id) {
   if (confirm('¿Borrar definitivamente?')) return change(`/${base}/${id}`, { method: 'DELETE' });
+}
+
+// Las comillas protegen separadores y saltos de línea; el apóstrofo evita que
+// Excel ejecute como fórmula un texto que empiece por =, +, - o @.
+function csvCell(value) {
+  const text = String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&");
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function toCsv() {
+  const kinds = { datetime: 'Con hora', date: 'Solo día', week: 'Semana' };
+  const rows = [['Tipo', 'Título', 'Fecha', 'Hora', 'Semana', 'Notas', 'Hecho', 'Creado']];
+  for (const r of [...reminders].sort(byDate)) {
+    rows.push([
+      kinds[r.kind], r.title, dayOf(r),
+      r.startsAt ? D.timeOfInstant(r.startsAt, tz) : '',
+      r.kind === 'week' ? D.formatWeek(r.weekYear, r.weekNumber) : '',
+      r.notes, r.done ? 'Sí' : 'No', D.civilOfInstant(r.createdAt, tz),
+    ]);
+  }
+  for (const t of tasks) rows.push(['Tarea', t.title, '', '', '', t.notes, t.done ? 'Sí' : 'No', D.civilOfInstant(t.createdAt, tz)]);
+  // Con BOM y punto y coma, Excel en español separa columnas y respeta las tildes.
+  return '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+}
+
+async function exportCsv() {
+  await refresh();
+  if (!signedIn) return;
+  const url = URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `recorda-${D.civilToday(tz)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function addTask() {
